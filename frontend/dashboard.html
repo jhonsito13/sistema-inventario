@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Inventario - Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; }
+
+        .navbar {
+            background: #1976d2;
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .navbar h1 { font-size: 20px; }
+        .navbar button {
+            background: transparent;
+            border: 1px solid white;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .contenido { padding: 24px; }
+
+        .btn-agregar {
+            background: #1976d2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            background: white;
+            border-radius: 10px;
+            border-collapse: collapse;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        th {
+            background: #1976d2;
+            color: white;
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 14px;
+        }
+        th:first-child { border-radius: 10px 0 0 0; }
+        th:last-child  { border-radius: 0 10px 0 0; }
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            color: #333;
+        }
+        tr:hover { background: #f5f5f5; }
+        tr:last-child td { border-bottom: none; }
+
+        .btn-editar {
+            background: #ff9800;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 6px;
+        }
+        .btn-eliminar {
+            background: #e53935;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        /* Modal para agregar/editar */
+        .modal-fondo {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-fondo.activo { display: flex; }
+        .modal {
+            background: white;
+            padding: 32px;
+            border-radius: 10px;
+            width: 400px;
+        }
+        .modal h2 { margin-bottom: 20px; color: #333; }
+        .modal input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 14px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .modal-botones { display: flex; gap: 10px; margin-top: 8px; }
+        .btn-guardar {
+            flex: 1;
+            background: #1976d2;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-cancelar {
+            flex: 1;
+            background: #eee;
+            color: #333;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h1>Sistema de Inventario</h1>
+        <button onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+
+    <div class="contenido">
+        <button class="btn-agregar" onclick="abrirModal()">+ Agregar producto</button>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Categoría</th>
+                    <th>Precio</th>
+                    <th>Cantidad</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="tabla-body">
+                <!-- Los productos se cargan aquí automáticamente -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Modal agregar/editar -->
+    <div class="modal-fondo" id="modal">
+        <div class="modal">
+            <h2 id="modal-titulo">Agregar producto</h2>
+            <input type="hidden" id="producto-id" />
+            <input type="text"   id="nombre"      placeholder="Nombre" />
+            <input type="text"   id="categoria"   placeholder="Categoría" />
+            <input type="number" id="precio"      placeholder="Precio" />
+            <input type="number" id="cantidad"    placeholder="Cantidad" />
+            <input type="text"   id="descripcion" placeholder="Descripción (opcional)" />
+            <div class="modal-botones">
+                <button class="btn-cancelar" onclick="cerrarModal()">Cancelar</button>
+                <button class="btn-guardar"  onclick="guardarProducto()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        // Al cargar la página, trae los productos
+        window.onload = function() {
+            // Si no hay token, regresa al login
+            if (!localStorage.getItem('token')) {
+                window.location.href = 'index.html';
+                return;
+            }
+            cargarProductos();
+        }
+
+        // Trae todos los productos del backend y los muestra en la tabla
+        async function cargarProductos() {
+            const productos = await apiCall('/productos/');
+            const tbody = document.getElementById('tabla-body');
+
+            tbody.innerHTML = productos.map(p => `
+                <tr>
+                    <td>${p.nombre}</td>
+                    <td>${p.categoria}</td>
+                    <td>$${Number(p.precio).toLocaleString('es-CO')}</td>
+                    <td>${p.cantidad}</td>
+                    <td>
+                        <button class="btn-editar"   onclick="editarProducto(${p.id})">Editar</button>
+                        <button class="btn-eliminar" onclick="eliminarProducto(${p.id})">Eliminar</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Abre el modal vacío para agregar
+        function abrirModal() {
+            document.getElementById('modal-titulo').textContent = 'Agregar producto';
+            document.getElementById('producto-id').value  = '';
+            document.getElementById('nombre').value       = '';
+            document.getElementById('categoria').value    = '';
+            document.getElementById('precio').value       = '';
+            document.getElementById('cantidad').value     = '';
+            document.getElementById('descripcion').value  = '';
+            document.getElementById('modal').classList.add('activo');
+        }
+
+        function cerrarModal() {
+            document.getElementById('modal').classList.remove('activo');
+        }
+
+        // Guarda un producto nuevo o edita uno existente
+        async function guardarProducto() {
+            const id = document.getElementById('producto-id').value;
+            const datos = {
+                nombre:      document.getElementById('nombre').value,
+                categoria:   document.getElementById('categoria').value,
+                precio:      document.getElementById('precio').value,
+                cantidad:    document.getElementById('cantidad').value,
+                descripcion: document.getElementById('descripcion').value,
+            };
+
+            if (id) {
+                // Si hay ID, es una edición
+                await apiCall(`/productos/${id}/`, 'PUT', datos);
+            } else {
+                // Si no hay ID, es un producto nuevo
+                await apiCall('/productos/', 'POST', datos);
+            }
+
+            cerrarModal();
+            cargarProductos(); // refresca la tabla
+        }
+
+        // Carga los datos del producto en el modal para editar
+        async function editarProducto(id) {
+            const p = await apiCall(`/productos/${id}/`);
+            document.getElementById('modal-titulo').textContent = 'Editar producto';
+            document.getElementById('producto-id').value  = p.id;
+            document.getElementById('nombre').value       = p.nombre;
+            document.getElementById('categoria').value    = p.categoria;
+            document.getElementById('precio').value       = p.precio;
+            document.getElementById('cantidad').value     = p.cantidad;
+            document.getElementById('descripcion').value  = p.descripcion;
+            document.getElementById('modal').classList.add('activo');
+        }
+
+        // Elimina un producto después de confirmar
+        async function eliminarProducto(id) {
+            const confirmar = confirm('¿Seguro que quieres eliminar este producto?');
+            if (confirmar) {
+                await apiCall(`/productos/${id}/`, 'DELETE');
+                cargarProductos();
+            }
+        }
+
+        function cerrarSesion() {
+            localStorage.removeItem('token');
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>
